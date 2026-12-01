@@ -1,0 +1,117 @@
+name: TVB
+
+# Tests van de maandexport (aw-tvb-export) en de TVB-installer voor Windows.
+#
+# - Bij elke push naar development: tests, daarna de Windows-installer bouwen.
+# - Handmatig starten kan via Actions > TVB > Run workflow.
+# De installer staat na afloop onder "Artifacts" van de run.
+#
+# Standaard servermap in de installer: zet onder Settings > Secrets and variables >
+# Actions > Variables een variabele TVB_SERVERMAP (bijv. \\fileserver\ActivityWatch$).
+# Zo staat de echte servernaam niet in deze (openbare) repository.
+
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tvb-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests maandexport (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.9'
+
+      - name: Tests aw-tvb-export
+        working-directory: aw-tvb-export
+        run: |
+          python -m aw_tvb_export --help
+          python -m unittest discover -s tests -t . -v
+
+      - name: Tests patchscript aw-qt
+        run: python -m unittest scripts/tests/test_patch_tvb_awqt.py -v
+
+  windows-installer:
+    name: Windows-installer bouwen
+    needs: tests
+    runs-on: windows-latest
+    env:
+      TVB_SERVERMAP: ${{ vars.TVB_SERVERMAP }}
+      POETRY_INSTALLER_PARALLEL: "false"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.9'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Benodigdheden installeren
+        run: |
+          choco install innosetup
+          pip3 install poetry==2.2.1
+
+      # Alleen de Python-server (aw-server): die start aw-qt standaard. Zonder
+      # aw-server-rust hoeft Rust niet gebouwd te worden en is de build sneller.
+      - name: Bouwen
+        run: |
+          python -m venv venv
+          source venv/Scripts/activate
+          poetry install
+          make build SKIP_SERVER_RUST=true
+
+      - name: Tests aw-tvb-export (gebouwde omgeving)
+        run: |
+          source venv/Scripts/activate
+          make -C aw-tvb-export test
+
+      # Na de tests: de tests van aw-qt gaan uit van de gewone standaardwaarden.
+      - name: aw-qt laat aw-tvb-export automatisch meestarten
+        run: python scripts/tvb/patch_tvb_awqt.py aw-qt/aw_qt/config.py
+
+      - name: Inpakken (zip en installer)
+        run: |
+          source venv/Scripts/activate
+          poetry install
+          make package SKIP_SERVER_RUST=true
+
+      - name: Controleren dat de maandexport in het pakket zit
+        run: |
+          test -f dist/activitywatch/aw-tvb-export/aw-tvb-export.exe
+          test -f dist/activitywatch/aw-tvb-export/aw-tvb-export.ini
+          dist/activitywatch/aw-tvb-export/aw-tvb-export.exe --version
+          grep -q 'aw-tvb-export' aw-qt/aw_qt/config.py
+          for f in dist/activitywatch-*; do mv "$f" "${f/activitywatch-/activitywatch-tvb-}"; done
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: activitywatch-tvb-windows
+          path: |
+            dist/activitywatch-tvb-*-setup.exe
+            dist/activitywatch-tvb-*.zip
+          if-no-files-found: error

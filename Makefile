@@ -21,7 +21,8 @@ ifeq ($(TAURI_BUILD),true)
 		SUBMODULES := $(SUBMODULES) awatcher
 	endif
 else
-	SUBMODULES := aw-core aw-client aw-qt aw-server aw-server-rust aw-watcher-afk aw-watcher-window
+	# aw-tvb-export (TVB): maandexport naar de server, geen submodule maar een map in deze repo.
+	SUBMODULES := aw-core aw-client aw-qt aw-server aw-server-rust aw-watcher-afk aw-watcher-window aw-tvb-export
 	ifeq ($(OS),Linux)
 		# awatcher is the Wayland-capable window/AFK watcher. The PyInstaller
 		# (non-Tauri) Linux bundle ships it as `aw-awatcher`; aw-qt's bundled

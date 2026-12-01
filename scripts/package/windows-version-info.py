@@ -15,6 +15,7 @@ PYTHON_MODULES = {
     "aw-watcher-afk",
     "aw-watcher-window",
     "aw-watcher-input",
+    "aw-tvb-export",
 }
 
 

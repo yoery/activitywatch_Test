@@ -1,3 +1,57 @@
+# ActivityWatch TVB
+
+Dit is de TVB-versie van [ActivityWatch](https://github.com/ActivityWatch/activitywatch).
+ActivityWatch legt op de pc vast welke applicaties en vensters actief zijn en
+wanneer iemand achter de pc zit. De TVB-versie voegt daar één ding aan toe:
+**na afloop van elke maand komen de gegevens van die maand op de server, in een
+eigen map per medewerker.**
+
+```
+\\fileserver\ActivityWatch$\<gebruikersnaam>\<JJJJ-MM>\<computernaam>\
+    per-dag.csv, per-applicatie.csv, per-dag-per-applicatie.csv, activiteit.json, klaar.json
+```
+
+Wat er anders is dan de gewone ActivityWatch:
+
+| Wat | Waar |
+| --- | --- |
+| Nieuw onderdeel dat de maandexport doet (Python, alleen standaardbibliotheek) | [aw-tvb-export/](aw-tvb-export/README.md) |
+| aw-qt start de maandexport automatisch mee (patch tijdens de build) | [scripts/tvb/patch_tvb_awqt.py](scripts/tvb/patch_tvb_awqt.py) |
+| Installer in het Nederlands, vraagt naar de servermap, `/SERVERMAP=` voor stil installeren | [scripts/package/activitywatch-setup.iss](scripts/package/activitywatch-setup.iss) |
+| Onderdeel meebouwen en -inpakken | [Makefile](Makefile), [windows-version-info.py](scripts/package/windows-version-info.py) |
+| Tests en Windows-installer bouwen bij elke push naar `development` | [.github/workflows/tvb.yml](.github/workflows/tvb.yml) |
+
+De submodules (aw-server, aw-qt, de watchers enz.) zijn ongewijzigd en wijzen
+nog naar de originele ActivityWatch-repositories.
+
+### Installer maken
+
+Via GitHub Actions: workflow **TVB** (draait vanzelf bij een push naar
+`development`, of via *Run workflow*). De installer staat daarna onder
+*Artifacts* als `activitywatch-tvb-windows`. Zet de standaard servermap als
+repository-variabele `TVB_SERVERMAP` (*Settings > Secrets and variables >
+Actions > Variables*); deze repository is openbaar, dus de echte servernaam
+hoort niet in de code.
+
+### Werkwijze
+
+Werk op `development`; `master` is beveiligd en wordt alleen via een pull
+request bijgewerkt.
+
+### Voordat dit echt gebruikt wordt
+
+ActivityWatch legt vast welke programma's, documenten en websites iemand gebruikt.
+Als die gegevens naar een server van de werkgever gaan, is dat
+personeelsmonitoring. Regel daarom vooraf:
+
+- instemming van de ondernemingsraad (art. 27 lid 1 sub l WOR);
+- een DPIA en een vastgelegd doel en bewaartermijn (AVG);
+- duidelijke informatie aan medewerkers over wat er wordt vastgelegd;
+- of vensterkoppen echt nodig zijn: met `titels_meenemen = nee` gaan alleen
+  applicatienamen en domeinen mee (zie [aw-tvb-export](aw-tvb-export/README.md#instellingen)).
+
+---
+
 <img title="ActivityWatch" src="https://activitywatch.net/img/banner.png" align="center">
 
 <p align="center">
